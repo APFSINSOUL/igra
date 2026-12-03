@@ -8,167 +8,167 @@
 
 using namespace std;
 
-struct Position {
-    int row;
-    int column;
+struct Poziciya {
+    int stroka;
+    int stolbec;
 };
 
-bool operator==(Position left, Position right) {
-    return left.row == right.row && left.column == right.column;
+bool operator==(Poziciya levaya, Poziciya pravaya) {
+    return levaya.stroka == pravaya.stroka && levaya.stolbec == pravaya.stolbec;
 }
 
-bool adjacent(Position left, Position right) {
-    return left == Position{right.row - 1, right.column} ||
-           left == Position{right.row + 1, right.column} ||
-           left == Position{right.row, right.column - 1} ||
-           left == Position{right.row, right.column + 1};
+bool ryadom(Poziciya levaya, Poziciya pravaya) {
+    return levaya == Poziciya{pravaya.stroka - 1, pravaya.stolbec} ||
+           levaya == Poziciya{pravaya.stroka + 1, pravaya.stolbec} ||
+           levaya == Poziciya{pravaya.stroka, pravaya.stolbec - 1} ||
+           levaya == Poziciya{pravaya.stroka, pravaya.stolbec + 1};
 }
 
-class Level {
+class Uroven {
 public:
-    Level(const vector<string>& tiles) : tiles_(tiles) {}
+    Uroven(const vector<string>& kletki) : kletki_(kletki) {}
 
-    char tileAt(Position position) const {
-        return tiles_[position.row][position.column];
+    char simvolV(Poziciya poziciya) const {
+        return kletki_[poziciya.stroka][poziciya.stolbec];
     }
 
-    void clearTile(Position position) {
-        tiles_[position.row][position.column] = '.';
+    void ochistitKletku(Poziciya poziciya) {
+        kletki_[poziciya.stroka][poziciya.stolbec] = '.';
     }
 
-    void unlockExit() {
-        tiles_[5][18] = '>';
+    void otkrytVyhod() {
+        kletki_[5][18] = '>';
     }
 
-    bool canEnter(Position position) const {
-        return position.row >= 0 &&
-               position.row < static_cast<int>(tiles_.size()) &&
-               position.column >= 0 &&
-               position.column < static_cast<int>(tiles_[position.row].size()) &&
-               tileAt(position) != '#' && tileAt(position) != 'X';
+    bool mozhnoVoyti(Poziciya poziciya) const {
+        return poziciya.stroka >= 0 &&
+               poziciya.stroka < static_cast<int>(kletki_.size()) &&
+               poziciya.stolbec >= 0 &&
+               poziciya.stolbec < static_cast<int>(kletki_[poziciya.stroka].size()) &&
+               simvolV(poziciya) != '#' && simvolV(poziciya) != 'X';
     }
 
-    void draw(Position player, Position enemy, bool enemyAlive,
-              ostream& output) const {
-        for (int row = 0; row < static_cast<int>(tiles_.size()); ++row) {
-            string line = tiles_[row];
-            if (enemyAlive && row == enemy.row) {
-                line[enemy.column] = 'E';
+    void narisovat(Poziciya igrok, Poziciya vrag, bool vragZhiv,
+              ostream& vyvod) const {
+        for (int stroka = 0; stroka < static_cast<int>(kletki_.size()); ++stroka) {
+            string strokaKarty = kletki_[stroka];
+            if (vragZhiv && stroka == vrag.stroka) {
+                strokaKarty[vrag.stolbec] = 'E';
             }
-            if (row == player.row) {
-                line[player.column] = '@';
+            if (stroka == igrok.stroka) {
+                strokaKarty[igrok.stolbec] = '@';
             }
-            output << line << '\n';
+            vyvod << strokaKarty << '\n';
         }
     }
 
 private:
-    vector<string> tiles_;
+    vector<string> kletki_;
 };
 
-class Character {
+class Personazh {
 public:
-    Character(Position position, int health)
-        : position_(position), health_(health) {}
+    Personazh(Poziciya poziciya, int zdorovie)
+        : poziciya_(poziciya), zdorovie_(zdorovie) {}
 
-    Position position() const {
-        return position_;
+    Poziciya poziciya() const {
+        return poziciya_;
     }
 
-    int health() const {
-        return health_;
+    int zdorovie() const {
+        return zdorovie_;
     }
 
-    bool alive() const {
-        return health_ > 0;
+    bool zhiv() const {
+        return zdorovie_ > 0;
     }
 
-    void placeAt(Position position) {
-        position_ = position;
+    void postavitV(Poziciya poziciya) {
+        poziciya_ = poziciya;
     }
 
-    void takeDamage(int damage) {
-        health_ -= damage;
-        if (health_ < 0) {
-            health_ = 0;
+    void poluchitUron(int uron) {
+        zdorovie_ -= uron;
+        if (zdorovie_ < 0) {
+            zdorovie_ = 0;
         }
     }
 
-    bool move(Position direction, const Level& level, const Character& other) {
-        const Position next{
-            position_.row + direction.row,
-            position_.column + direction.column,
+    bool dvigatsya(Poziciya napravlenie, const Uroven& uroven, const Personazh& drugoy) {
+        const Poziciya novayaPoziciya{
+            poziciya_.stroka + napravlenie.stroka,
+            poziciya_.stolbec + napravlenie.stolbec,
         };
-        if (level.canEnter(next) && !(other.alive() && next == other.position())) {
-            position_ = next;
+        if (uroven.mozhnoVoyti(novayaPoziciya) && !(drugoy.zhiv() && novayaPoziciya == drugoy.poziciya())) {
+            poziciya_ = novayaPoziciya;
             return true;
         }
         return false;
     }
 
 protected:
-    void heal(int amount, int maxHealth) {
-        health_ = min(health_ + amount, maxHealth);
+    void lechit(int skolko, int maksimumZdoroviya) {
+        zdorovie_ = min(zdorovie_ + skolko, maksimumZdoroviya);
     }
 
 private:
-    Position position_;
-    int health_;
+    Poziciya poziciya_;
+    int zdorovie_;
 };
 
-class Player : public Character {
+class Igrok : public Personazh {
 public:
-    static constexpr int maxHealth = 10;
+    static constexpr int maksimumZdoroviya = 10;
 
-    Player() : Character({1, 1}, maxHealth) {}
+    Igrok() : Personazh({1, 1}, maksimumZdoroviya) {}
 
-    void useMedkit() {
-        heal(4, maxHealth);
+    void vzyatAptechku() {
+        lechit(4, maksimumZdoroviya);
     }
 };
 
-class Enemy : public Character {
+class Vrag : public Personazh {
 public:
-    Enemy() : Character({1, 6}, 4) {}
-    virtual ~Enemy() = default;
-    virtual void takeTurn(const Level& level, Player& player) = 0;
+    Vrag() : Personazh({1, 6}, 4) {}
+    virtual ~Vrag() = default;
+    virtual void sdelatHod(const Uroven& uroven, Igrok& igrok) = 0;
 };
 
-class Chaser : public Enemy {
+class Presledovatel : public Vrag {
 public:
-    void takeTurn(const Level& level, Player& player) override {
-        const Position current = position();
-        const Position target = player.position();
-        if (adjacent(current, target)) {
-            player.takeDamage(1);
+    void sdelatHod(const Uroven& uroven, Igrok& igrok) override {
+        const Poziciya tekushaya = poziciya();
+        const Poziciya cel = igrok.poziciya();
+        if (ryadom(tekushaya, cel)) {
+            igrok.poluchitUron(1);
             return;
         }
 
-        const int rowDifference = target.row - current.row;
-        const int columnDifference = target.column - current.column;
-        if (columnDifference != 0 &&
-            move({0, columnDifference > 0 ? 1 : -1}, level, player)) {
+        const int raznicaStrok = cel.stroka - tekushaya.stroka;
+        const int raznicaStolbcov = cel.stolbec - tekushaya.stolbec;
+        if (raznicaStolbcov != 0 &&
+            dvigatsya({0, raznicaStolbcov > 0 ? 1 : -1}, uroven, igrok)) {
             return;
         }
-        if (rowDifference != 0) {
-            move({rowDifference > 0 ? 1 : -1, 0}, level, player);
+        if (raznicaStrok != 0) {
+            dvigatsya({raznicaStrok > 0 ? 1 : -1, 0}, uroven, igrok);
         }
     }
 };
 
-class Game {
+class Igra {
 public:
-    void run() {
-        const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
-        DWORD mode = 0;
-        redrawInPlace_ = GetConsoleMode(output, &mode) &&
-                         SetConsoleMode(output, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    void zapustit() {
+        const HANDLE vyvod = GetStdHandle(STD_OUTPUT_HANDLE);
+        DWORD rezhim = 0;
+        obnovlyatNaMeste_ = GetConsoleMode(vyvod, &rezhim) &&
+                         SetConsoleMode(vyvod, rezhim | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
 
-        draw();
-        while (player_.alive()) {
-            const int key = _getch();
-            bool turnSpent = true;
-            switch (key) {
+        narisovat();
+        while (igrok_.zhiv()) {
+            const int klavisha = _getch();
+            bool hodSdelan = true;
+            switch (klavisha) {
                 case 0:
                 case 224:
                     _getch();
@@ -176,123 +176,123 @@ public:
                 case 'q': case 'Q': case 27:
                     return;
                 case 'w': case 'W':
-                    turnSpent = player_.move({-1, 0}, level(), enemy_);
+                    hodSdelan = igrok_.dvigatsya({-1, 0}, uroven(), vrag_);
                     break;
                 case 's': case 'S':
-                    turnSpent = player_.move({1, 0}, level(), enemy_);
+                    hodSdelan = igrok_.dvigatsya({1, 0}, uroven(), vrag_);
                     break;
                 case 'a': case 'A':
-                    turnSpent = player_.move({0, -1}, level(), enemy_);
+                    hodSdelan = igrok_.dvigatsya({0, -1}, uroven(), vrag_);
                     break;
                 case 'd': case 'D':
-                    turnSpent = player_.move({0, 1}, level(), enemy_);
+                    hodSdelan = igrok_.dvigatsya({0, 1}, uroven(), vrag_);
                     break;
                 case ' ':
-                    if (enemy_.alive() && adjacent(player_.position(), enemy_.position())) {
-                        enemy_.takeDamage(2);
+                    if (vrag_.zhiv() && ryadom(igrok_.poziciya(), vrag_.poziciya())) {
+                        vrag_.poluchitUron(2);
                     }
                     break;
                 default:
                     continue;
             }
-            if (!turnSpent) {
+            if (!hodSdelan) {
                 continue;
             }
-            const Position position = player_.position();
-            switch (level().tileAt(position)) {
+            const Poziciya poziciya = igrok_.poziciya();
+            switch (uroven().simvolV(poziciya)) {
                 case 'K':
-                    level().clearTile(position);
-                    level().unlockExit();
+                    uroven().ochistitKletku(poziciya);
+                    uroven().otkrytVyhod();
                     break;
                 case '+':
-                    if (player_.health() < Player::maxHealth) {
-                        player_.useMedkit();
-                        level().clearTile(position);
+                    if (igrok_.zdorovie() < Igrok::maksimumZdoroviya) {
+                        igrok_.vzyatAptechku();
+                        uroven().ochistitKletku(poziciya);
                     }
                     break;
                 case '>':
-                    if (floor_ + 1 == levels_.size()) {
+                    if (etazh_ + 1 == urovni_.size()) {
                         cout << "You win! All seven floors cleared.\n";
                         return;
                     }
-                    ++floor_;
-                    player_.placeAt({1, 1});
-                    enemy_ = Chaser{};
-                    draw();
+                    ++etazh_;
+                    igrok_.postavitV({1, 1});
+                    vrag_ = Presledovatel{};
+                    narisovat();
                     continue;
             }
-            if (enemy_.alive()) {
-                Enemy& opponent = enemy_;
-                opponent.takeTurn(level(), player_);
+            if (vrag_.zhiv()) {
+                Vrag& protivnik = vrag_;
+                protivnik.sdelatHod(uroven(), igrok_);
             }
-            draw();
+            narisovat();
         }
         cout << "Game over.\n";
     }
 
 private:
-    Level& level() {
-        return levels_[floor_];
+    Uroven& uroven() {
+        return urovni_[etazh_];
     }
 
-    void draw() {
+    void narisovat() {
 
-        if (redrawInPlace_ && hasDrawn_) {
+        if (obnovlyatNaMeste_ && uzheNarisovano_) {
             cout << "\x1b[10A";
         }
-        level().draw(player_.position(), enemy_.position(), enemy_.alive(), cout);
-        cout << "Floor " << floor_ + 1 << '/' << levels_.size()
-                  << " | HP " << (player_.health() < 10 ? " " : "") << player_.health()
-                  << '/' << Player::maxHealth << " | Enemy HP " << enemy_.health() << "/4\n"
+        uroven().narisovat(igrok_.poziciya(), vrag_.poziciya(), vrag_.zhiv(), cout);
+        cout << "Floor " << etazh_ + 1 << '/' << urovni_.size()
+                  << " | HP " << (igrok_.zdorovie() < 10 ? " " : "") << igrok_.zdorovie()
+                  << '/' << Igrok::maksimumZdoroviya << " | Enemy HP " << vrag_.zdorovie() << "/4\n"
                   << "WASD - move | Space - attack | Q or Esc - quit\n"
                   << "K - key | + - medkit | X - locked exit | > - open exit\n" << flush;
-        hasDrawn_ = true;
+        uzheNarisovano_ = true;
     }
 
-    vector<Level> levels_{
-        Level({"####################",
+    vector<Uroven> urovni_{
+        Uroven({"####################",
                "#..................#",
                "#..####......####..#",
                "#....+...#.........#",
                "#........#..#####..#",
                "#..K..............X#",
                "####################"}),
-        Level({"####################",
+        Uroven({"####################",
                "#..........#.......#",
                "#..#####...#....K..#",
                "#......#...#.......#",
                "#..+...#...........#",
                "#.................X#",
                "####################"}),
-        Level({"####################",
+        Uroven({"####################",
                "#..................#",
                "#.#######..######..#",
                "#....+......#..K...#",
                "#..######...#......#",
                "#.................X#",
                "####################"}),
-        Level({"####################",
+        Uroven({"####################",
                "#..................#",
                "#..###.#####..###..#",
                "#..#K..#......#....#",
                "#..#...#..+...#....#",
                "#.................X#",
                "####################"}),
-        Level({"####################",
+        Uroven({"####################",
                "#.........#........#",
                "#.######..#..####..#",
                "#.#K..+...#......#.#",
                "#.#.......#####..#.#",
                "#.................X#",
                "####################"}),
-        Level({"####################",
+        Uroven({"####################",
                "#..................#",
                "#..###..####..###..#",
                "#..#.......#....#..#",
                "#..#.#####.#.K..#..#",
                "#.......+.........X#",
                "####################"}),
-        Level({"####################",
+        Uroven({"####################",
                "#..................#",
                "#.#####.######.###.#",
                "#.+...#......#...#.#",
@@ -300,15 +300,15 @@ private:
                "#.................X#",
                "####################"}),
     };
-    size_t floor_ = 0;
-    Player player_;
-    Chaser enemy_;
-    bool hasDrawn_ = false;
-    bool redrawInPlace_ = false;
+    size_t etazh_ = 0;
+    Igrok igrok_;
+    Presledovatel vrag_;
+    bool uzheNarisovano_ = false;
+    bool obnovlyatNaMeste_ = false;
 };
 
 int main() {
-    Game game;
-    game.run();
+    Igra igra;
+    igra.zapustit();
     return 0;
 }
