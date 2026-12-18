@@ -1,4 +1,3 @@
-#include <conio.h>
 #define NOMINMAX
 #include <windows.h>
 #include <algorithm>
@@ -6,6 +5,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include "../dz/Oruzhie.h"
 
 using namespace std;
 
@@ -121,13 +121,23 @@ private:
 
 class Igrok : public Personazh {
 public:
-    static constexpr int maksimumZdoroviya = 10;
+    Igrok() : Personazh({1, 1}, 10) {}
 
-    Igrok() : Personazh({1, 1}, maksimumZdoroviya) {}
+    int uroven() const { return uroven_; }
+    int maksimumZdoroviya() const { return 9 + uroven_; }
+    int bonusUrona() const { return uroven_ - 1; }
+
+    void povysitUroven() {
+        ++uroven_;
+        lechit(1, maksimumZdoroviya());
+    }
 
     void vzyatAptechku() {
-        lechit(4, maksimumZdoroviya);
+        lechit(4, maksimumZdoroviya());
     }
+
+private:
+    int uroven_ = 1;
 };
 
 class Vrag : public Personazh {
@@ -182,16 +192,33 @@ public:
         if (nastroiliKonsol) {
             SetConsoleMode(vyvod, rezhim);
         }
-        cout << rezultat;
+        if (*rezultat != '\0') {
+            cout << rezultat;
+            DWORD rezhimVvoda = 0;
+            if (GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &rezhimVvoda)) {
+                cout << "Press Enter to close." << flush;
+                string stroka;
+                getline(cin, stroka);
+            }
+        }
     }
 
 private:
     const char* igrat() {
+        const HANDLE vvod = GetStdHandle(STD_INPUT_HANDLE);
+        DWORD rezhimVvoda = 0;
+        if (!GetConsoleMode(vvod, &rezhimVvoda)) {
+            return "Keyboard input requires a Windows console.\n";
+        }
         rasstavitVragov();
         narisovat();
         ULONGLONG vremyaHoda = GetTickCount64();
         while (igrok_.zhiv()) {
-            if (!_kbhit()) {
+            DWORD sobytiya = 0;
+            if (!GetNumberOfConsoleInputEvents(vvod, &sobytiya)) {
+                return "Could not read console input.\n";
+            }
+            if (sobytiya == 0) {
                 if (GetTickCount64() - vremyaHoda >= 1000) {
                     for (const Vrag& vrag : vragi_) {
                         if (vrag.zhiv() && ryadom(igrok_.poziciya(), vrag.poziciya())) {
@@ -207,34 +234,39 @@ private:
                 Sleep(20);
                 continue;
             }
-            const int klavisha = _getch();
+            INPUT_RECORD sobytie{};
+            DWORD prochitano = 0;
+            if (!ReadConsoleInputW(vvod, &sobytie, 1, &prochitano)) {
+                return "Could not read console input.\n";
+            }
+            if (prochitano == 0 || sobytie.EventType != KEY_EVENT ||
+                !sobytie.Event.KeyEvent.bKeyDown) {
+                continue;
+            }
+            const WORD klavisha = sobytie.Event.KeyEvent.wVirtualKeyCode;
             bool hodSdelan = true;
+            soobshenie_ = "";
             switch (klavisha) {
-                case 0:
-                case 224:
-                    _getch();
-                    continue;
-                case 'q': case 'Q': case 27:
+                case 'Q': case VK_ESCAPE:
                     return "";
-                case 'w': case 'W':
+                case 'W':
                     hodSdelan = igrok_.dvigatsya({-1, 0}, uroven(), poziciiVragov());
                     break;
-                case 's': case 'S':
+                case 'S':
                     hodSdelan = igrok_.dvigatsya({1, 0}, uroven(), poziciiVragov());
                     break;
-                case 'a': case 'A':
+                case 'A':
                     hodSdelan = igrok_.dvigatsya({0, -1}, uroven(), poziciiVragov());
                     break;
-                case 'd': case 'D':
+                case 'D':
                     hodSdelan = igrok_.dvigatsya({0, 1}, uroven(), poziciiVragov());
                     break;
-                case ' ':
-                    for (Vrag& vrag : vragi_) {
-                        if (vrag.zhiv() && ryadom(igrok_.poziciya(), vrag.poziciya())) {
-                            vrag.poluchitUron(2);
-                            break;
-                        }
-                    }
+                case VK_SPACE:
+                    atakovat(mech_);
+                    break;
+                case 'F':
+                    soobshenie_ = atakovat(luk_) ? "Bow: arrow hit!" :
+                                                  "Bow: no clear target in range.";
                     break;
                 default:
                     continue;
@@ -249,7 +281,7 @@ private:
                     uroven().otkrytVyhod();
                     break;
                 case '+':
-                    if (igrok_.zdorovie() < Igrok::maksimumZdoroviya) {
+                    if (igrok_.zdorovie() < igrok_.maksimumZdoroviya()) {
                         igrok_.vzyatAptechku();
                         uroven().ochistitKletku(poziciya);
                     }
@@ -278,7 +310,43 @@ private:
             vremyaHoda = GetTickCount64();
             narisovat();
         }
-        return "Game over.\n";
+        return "You lost!\n";
+    }
+
+    bool atakovat(const Oruzhie& oruzhie) {
+        const Poziciya start = igrok_.poziciya();
+        Vrag* cel = nullptr;
+        int blizhayshayaDalnost = oruzhie.dalnost() + 1;
+        for (Vrag& vrag : vragi_) {
+            const Poziciya poziciya = vrag.poziciya();
+            const int stroki = poziciya.stroka - start.stroka;
+            const int stolbcy = poziciya.stolbec - start.stolbec;
+            const int dalnost = abs(stroki) + abs(stolbcy);
+            if (!vrag.zhiv() || (stroki != 0 && stolbcy != 0) ||
+                dalnost == 0 || dalnost >= blizhayshayaDalnost) {
+                continue;
+            }
+
+            const Poziciya shag{stroki / dalnost, stolbcy / dalnost};
+            int kletka = 1;
+            while (kletka < dalnost &&
+                   uroven().mozhnoVoyti({start.stroka + kletka * shag.stroka,
+                                        start.stolbec + kletka * shag.stolbec})) {
+                ++kletka;
+            }
+            if (kletka == dalnost) {
+                cel = &vrag;
+                blizhayshayaDalnost = dalnost;
+            }
+        }
+        if (cel == nullptr) {
+            return false;
+        }
+        cel->poluchitUron(oruzhie.uron() + igrok_.bonusUrona());
+        if (!cel->zhiv()) {
+            igrok_.povysitUroven();
+        }
+        return true;
     }
 
     void rasstavitVragov() {
@@ -318,9 +386,11 @@ private:
         uroven().narisovat(igrok_.poziciya(), poziciiVragov(), cout);
         cout << "Floor " << etazh_ + 1 << '/' << urovni_.size()
                   << " | HP " << (igrok_.zdorovie() < 10 ? " " : "") << igrok_.zdorovie()
-                  << '/' << Igrok::maksimumZdoroviya << " | Enemies " << poziciiVragov().size() << "\n"
-                  << "WASD - move | Space - attack | Q or Esc - quit\n"
-                  << "K - key | + - medkit | X - locked exit | > - open exit\n" << flush;
+                  << '/' << igrok_.maksimumZdoroviya() << " | Enemies " << poziciiVragov().size() << "\n"
+                  << "Level " << igrok_.uroven() << " | Damage bonus +" << igrok_.bonusUrona() << '\n'
+                  << "WASD - move | Space - sword | F - bow | Q or Esc - quit\n"
+                  << "K - key | + - medkit | X - locked exit | > - open exit\n"
+                  << soobshenie_ << '\n' << flush;
     }
 
     vector<Uroven> urovni_{
@@ -376,6 +446,9 @@ private:
     };
     size_t etazh_ = 0;
     Igrok igrok_;
+    Mech mech_;
+    Luk luk_;
+    const char* soobshenie_ = "";
     vector<Presledovatel> vragi_;
     bool obnovlyatNaMeste_ = false;
 };
