@@ -5,9 +5,27 @@
 #include <iostream>
 #include <string>
 #include <vector>
-#include "../dz/Oruzhie.h"
 
 using namespace std;
+
+class Oruzhie {
+public:
+    virtual ~Oruzhie() = default;
+    virtual int uron() const = 0;
+    virtual int dalnost() const = 0;
+};
+
+class Mech : public Oruzhie {
+public:
+    int uron() const override { return 2; }
+    int dalnost() const override { return 1; }
+};
+
+class Luk : public Oruzhie {
+public:
+    int uron() const override { return 1; }
+    int dalnost() const override { return 5; }
+};
 
 struct Poziciya {
     int stroka;
