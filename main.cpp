@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <sstream>
 #include <vector>
 
 using namespace std;
@@ -388,7 +389,7 @@ private:
     void narisovat() {
 
         if (obnovlyatNaMeste_) {
-            cout << "\x1b[H\x1b[J";
+            cout << "\x1b[2J\x1b[H";
         } else {
             const HANDLE vyvod = GetStdHandle(STD_OUTPUT_HANDLE);
             CONSOLE_SCREEN_BUFFER_INFO ekran{};
@@ -401,14 +402,16 @@ private:
                 SetConsoleCursorPosition(vyvod, nachalo);
             }
         }
-        uroven().narisovat(igrok_.poziciya(), poziciiVragov(), cout);
-        cout << "Floor " << etazh_ + 1 << '/' << urovni_.size()
+        ostringstream kadr;
+        uroven().narisovat(igrok_.poziciya(), poziciiVragov(), kadr);
+        kadr << "Floor " << etazh_ + 1 << '/' << urovni_.size()
                   << " | HP " << (igrok_.zdorovie() < 10 ? " " : "") << igrok_.zdorovie()
                   << '/' << igrok_.maksimumZdoroviya() << " | Enemies " << poziciiVragov().size() << "\n"
                   << "Level " << igrok_.uroven() << " | Damage bonus +" << igrok_.bonusUrona() << '\n'
                   << "WASD - move | Space - sword | F - bow | Q or Esc - quit\n"
                   << "K - key | + - medkit | X - locked exit | > - open exit\n"
-                  << soobshenie_ << '\n' << flush;
+                  << soobshenie_;
+        cout << kadr.str() << flush;
     }
 
     vector<Uroven> urovni_{
