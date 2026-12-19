@@ -46,32 +46,32 @@ bool ryadom(Poziciya levaya, Poziciya pravaya) {
 
 class Uroven {
 public:
-    Uroven(const vector<string>& kletki) : kletki_(kletki) {}
+    Uroven(const vector<string>& kletki) : _kletki(kletki) {}
 
     char simvolV(Poziciya poziciya) const {
-        return kletki_[poziciya.stroka][poziciya.stolbec];
+        return _kletki[poziciya.stroka][poziciya.stolbec];
     }
 
     void ochistitKletku(Poziciya poziciya) {
-        kletki_[poziciya.stroka][poziciya.stolbec] = '.';
+        _kletki[poziciya.stroka][poziciya.stolbec] = '.';
     }
 
     void otkrytVyhod() {
-        kletki_[5][18] = '>';
+        _kletki[5][18] = '>';
     }
 
     bool mozhnoVoyti(Poziciya poziciya) const {
         return poziciya.stroka >= 0 &&
-               poziciya.stroka < static_cast<int>(kletki_.size()) &&
+               poziciya.stroka < static_cast<int>(_kletki.size()) &&
                poziciya.stolbec >= 0 &&
-               poziciya.stolbec < static_cast<int>(kletki_[poziciya.stroka].size()) &&
+               poziciya.stolbec < static_cast<int>(_kletki[poziciya.stroka].size()) &&
                simvolV(poziciya) != '#' && simvolV(poziciya) != 'X';
     }
 
     void narisovat(Poziciya igrok, const vector<Poziciya>& vragi,
               ostream& vyvod) const {
-        for (int stroka = 0; stroka < static_cast<int>(kletki_.size()); ++stroka) {
-            string strokaKarty = kletki_[stroka];
+        for (int stroka = 0; stroka < static_cast<int>(_kletki.size()); ++stroka) {
+            string strokaKarty = _kletki[stroka];
             for (Poziciya vrag : vragi) {
                 if (stroka == vrag.stroka) {
                     strokaKarty[vrag.stolbec] = 'E';
@@ -85,44 +85,44 @@ public:
     }
 
 private:
-    vector<string> kletki_;
+    vector<string> _kletki;
 };
 
 class Personazh {
 public:
     Personazh(Poziciya poziciya, int zdorovie)
-        : poziciya_(poziciya), zdorovie_(zdorovie) {}
+        : _poziciya(poziciya), _zdorovie(zdorovie) {}
 
     Poziciya poziciya() const {
-        return poziciya_;
+        return _poziciya;
     }
 
     int zdorovie() const {
-        return zdorovie_;
+        return _zdorovie;
     }
 
     bool zhiv() const {
-        return zdorovie_ > 0;
+        return _zdorovie > 0;
     }
 
     void postavitV(Poziciya poziciya) {
-        poziciya_ = poziciya;
+        _poziciya = poziciya;
     }
 
     void poluchitUron(int uron) {
-        zdorovie_ -= uron;
-        if (zdorovie_ < 0) {
-            zdorovie_ = 0;
+        _zdorovie -= uron;
+        if (_zdorovie < 0) {
+            _zdorovie = 0;
         }
     }
 
     bool dvigatsya(Poziciya napravlenie, const Uroven& uroven, const vector<Poziciya>& zanyatyeKletki) {
         const Poziciya novayaPoziciya{
-            poziciya_.stroka + napravlenie.stroka,
-            poziciya_.stolbec + napravlenie.stolbec,
+            _poziciya.stroka + napravlenie.stroka,
+            _poziciya.stolbec + napravlenie.stolbec,
         };
         if (uroven.mozhnoVoyti(novayaPoziciya) && find(zanyatyeKletki.begin(), zanyatyeKletki.end(), novayaPoziciya) == zanyatyeKletki.end()) {
-            poziciya_ = novayaPoziciya;
+            _poziciya = novayaPoziciya;
             return true;
         }
         return false;
@@ -130,24 +130,24 @@ public:
 
 protected:
     void lechit(int skolko, int maksimumZdoroviya) {
-        zdorovie_ = min(zdorovie_ + skolko, maksimumZdoroviya);
+        _zdorovie = min(_zdorovie + skolko, maksimumZdoroviya);
     }
 
 private:
-    Poziciya poziciya_;
-    int zdorovie_;
+    Poziciya _poziciya;
+    int _zdorovie;
 };
 
 class Igrok : public Personazh {
 public:
     Igrok() : Personazh({1, 1}, 10) {}
 
-    int uroven() const { return uroven_; }
-    int maksimumZdoroviya() const { return 9 + uroven_; }
-    int bonusUrona() const { return uroven_ - 1; }
+    int uroven() const { return _uroven; }
+    int maksimumZdoroviya() const { return 9 + _uroven; }
+    int bonusUrona() const { return _uroven - 1; }
 
     void povysitUroven() {
-        ++uroven_;
+        ++_uroven;
         lechit(1, maksimumZdoroviya());
     }
 
@@ -156,7 +156,7 @@ public:
     }
 
 private:
-    int uroven_ = 1;
+    int _uroven = 1;
 };
 
 class Vrag : public Personazh {
@@ -198,14 +198,14 @@ public:
             SetConsoleMode(vyvod, rezhim | ENABLE_PROCESSED_OUTPUT |
                                        ENABLE_VIRTUAL_TERMINAL_PROCESSING);
         const char* terminal = getenv("TERM_PROGRAM");
-        obnovlyatNaMeste_ = nastroiliKonsol ||
+        _obnovlyatNaMeste = nastroiliKonsol ||
             (terminal && string(terminal) == "vscode");
-        if (obnovlyatNaMeste_) {
+        if (_obnovlyatNaMeste) {
             cout << "\x1b[?1049h\x1b[?25l";
         }
 
         const char* rezultat = igrat();
-        if (obnovlyatNaMeste_) {
+        if (_obnovlyatNaMeste) {
             cout << "\x1b[?25h\x1b[?1049l" << flush;
         }
         if (nastroiliKonsol) {
@@ -232,17 +232,17 @@ private:
         rasstavitVragov();
         narisovat();
         ULONGLONG vremyaHoda = GetTickCount64();
-        while (igrok_.zhiv()) {
+        while (_igrok.zhiv()) {
             DWORD sobytiya = 0;
             if (!GetNumberOfConsoleInputEvents(vvod, &sobytiya)) {
                 return "Could not read console input.\n";
             }
             if (sobytiya == 0) {
                 if (GetTickCount64() - vremyaHoda >= 1000) {
-                    for (const Vrag& vrag : vragi_) {
-                        if (vrag.zhiv() && ryadom(igrok_.poziciya(), vrag.poziciya())) {
-                            igrok_.poluchitUron(1);
-                            if (!igrok_.zhiv()) {
+                    for (const Vrag& vrag : _vragi) {
+                        if (vrag.zhiv() && ryadom(_igrok.poziciya(), vrag.poziciya())) {
+                            _igrok.poluchitUron(1);
+                            if (!_igrok.zhiv()) {
                                 break;
                             }
                         }
@@ -264,27 +264,27 @@ private:
             }
             const WORD klavisha = sobytie.Event.KeyEvent.wVirtualKeyCode;
             bool hodSdelan = true;
-            soobshenie_ = "";
+            _soobshenie = "";
             switch (klavisha) {
                 case 'Q': case VK_ESCAPE:
                     return "";
                 case 'W':
-                    hodSdelan = igrok_.dvigatsya({-1, 0}, uroven(), poziciiVragov());
+                    hodSdelan = _igrok.dvigatsya({-1, 0}, uroven(), poziciiVragov());
                     break;
                 case 'S':
-                    hodSdelan = igrok_.dvigatsya({1, 0}, uroven(), poziciiVragov());
+                    hodSdelan = _igrok.dvigatsya({1, 0}, uroven(), poziciiVragov());
                     break;
                 case 'A':
-                    hodSdelan = igrok_.dvigatsya({0, -1}, uroven(), poziciiVragov());
+                    hodSdelan = _igrok.dvigatsya({0, -1}, uroven(), poziciiVragov());
                     break;
                 case 'D':
-                    hodSdelan = igrok_.dvigatsya({0, 1}, uroven(), poziciiVragov());
+                    hodSdelan = _igrok.dvigatsya({0, 1}, uroven(), poziciiVragov());
                     break;
                 case VK_SPACE:
-                    atakovat(mech_);
+                    atakovat(_mech);
                     break;
                 case 'F':
-                    soobshenie_ = atakovat(luk_) ? "Bow: arrow hit!" :
+                    _soobshenie = atakovat(_luk) ? "Bow: arrow hit!" :
                                                   "Bow: no clear target in range.";
                     break;
                 default:
@@ -293,37 +293,37 @@ private:
             if (!hodSdelan) {
                 continue;
             }
-            const Poziciya poziciya = igrok_.poziciya();
+            const Poziciya poziciya = _igrok.poziciya();
             switch (uroven().simvolV(poziciya)) {
                 case 'K':
                     uroven().ochistitKletku(poziciya);
                     uroven().otkrytVyhod();
                     break;
                 case '+':
-                    if (igrok_.zdorovie() < igrok_.maksimumZdoroviya()) {
-                        igrok_.vzyatAptechku();
+                    if (_igrok.zdorovie() < _igrok.maksimumZdoroviya()) {
+                        _igrok.vzyatAptechku();
                         uroven().ochistitKletku(poziciya);
                     }
                     break;
                 case '>':
-                    if (etazh_ + 1 == urovni_.size()) {
+                    if (_etazh + 1 == _urovni.size()) {
                         return "You win! All seven floors cleared.\n";
                     }
-                    ++etazh_;
-                    igrok_.postavitV({1, 1});
+                    ++_etazh;
+                    _igrok.postavitV({1, 1});
                     rasstavitVragov();
                     vremyaHoda = GetTickCount64();
                     narisovat();
                     continue;
             }
-            for (Vrag& vrag : vragi_) {
-                if (!igrok_.zhiv()) {
+            for (Vrag& vrag : _vragi) {
+                if (!_igrok.zhiv()) {
                     break;
                 }
                 if (vrag.zhiv()) {
                     vector<Poziciya> zanyatyeKletki = poziciiVragov();
-                    zanyatyeKletki.push_back(igrok_.poziciya());
-                    vrag.sdelatHod(uroven(), igrok_, zanyatyeKletki);
+                    zanyatyeKletki.push_back(_igrok.poziciya());
+                    vrag.sdelatHod(uroven(), _igrok, zanyatyeKletki);
                 }
             }
             vremyaHoda = GetTickCount64();
@@ -333,10 +333,10 @@ private:
     }
 
     bool atakovat(const Oruzhie& oruzhie) {
-        const Poziciya start = igrok_.poziciya();
+        const Poziciya start = _igrok.poziciya();
         Vrag* cel = nullptr;
         int blizhayshayaDalnost = oruzhie.dalnost() + 1;
-        for (Vrag& vrag : vragi_) {
+        for (Vrag& vrag : _vragi) {
             const Poziciya poziciya = vrag.poziciya();
             const int stroki = poziciya.stroka - start.stroka;
             const int stolbcy = poziciya.stolbec - start.stolbec;
@@ -361,20 +361,20 @@ private:
         if (cel == nullptr) {
             return false;
         }
-        cel->poluchitUron(oruzhie.uron() + igrok_.bonusUrona());
+        cel->poluchitUron(oruzhie.uron() + _igrok.bonusUrona());
         if (!cel->zhiv()) {
-            igrok_.povysitUroven();
+            _igrok.povysitUroven();
         }
         return true;
     }
 
     void rasstavitVragov() {
-        vragi_ = {Presledovatel({1, 6}), Presledovatel({5, 16})};
+        _vragi = {Presledovatel({1, 6}), Presledovatel({5, 16})};
     }
 
     vector<Poziciya> poziciiVragov() const {
         vector<Poziciya> pozicii;
-        for (const Vrag& vrag : vragi_) {
+        for (const Vrag& vrag : _vragi) {
             if (vrag.zhiv()) {
                 pozicii.push_back(vrag.poziciya());
             }
@@ -383,12 +383,12 @@ private:
     }
 
     Uroven& uroven() {
-        return urovni_[etazh_];
+        return _urovni[_etazh];
     }
 
     void narisovat() {
 
-        if (obnovlyatNaMeste_) {
+        if (_obnovlyatNaMeste) {
             cout << "\x1b[2J\x1b[H";
         } else {
             const HANDLE vyvod = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -403,18 +403,18 @@ private:
             }
         }
         ostringstream kadr;
-        uroven().narisovat(igrok_.poziciya(), poziciiVragov(), kadr);
-        kadr << "Floor " << etazh_ + 1 << '/' << urovni_.size()
-                  << " | HP " << (igrok_.zdorovie() < 10 ? " " : "") << igrok_.zdorovie()
-                  << '/' << igrok_.maksimumZdoroviya() << " | Enemies " << poziciiVragov().size() << "\n"
-                  << "Level " << igrok_.uroven() << " | Damage bonus +" << igrok_.bonusUrona() << '\n'
+        uroven().narisovat(_igrok.poziciya(), poziciiVragov(), kadr);
+        kadr << "Floor " << _etazh + 1 << '/' << _urovni.size()
+                  << " | HP " << (_igrok.zdorovie() < 10 ? " " : "") << _igrok.zdorovie()
+                  << '/' << _igrok.maksimumZdoroviya() << " | Enemies " << poziciiVragov().size() << "\n"
+                  << "Level " << _igrok.uroven() << " | Damage bonus +" << _igrok.bonusUrona() << '\n'
                   << "WASD - move | Space - sword | F - bow | Q or Esc - quit\n"
                   << "K - key | + - medkit | X - locked exit | > - open exit\n"
-                  << soobshenie_;
+                  << _soobshenie;
         cout << kadr.str() << flush;
     }
 
-    vector<Uroven> urovni_{
+    vector<Uroven> _urovni{
         Uroven({"####################",
                "#..................#",
                "#..####......####..#",
@@ -465,13 +465,13 @@ private:
                "#.................X#",
                "####################"}),
     };
-    size_t etazh_ = 0;
-    Igrok igrok_;
-    Mech mech_;
-    Luk luk_;
-    const char* soobshenie_ = "";
-    vector<Presledovatel> vragi_;
-    bool obnovlyatNaMeste_ = false;
+    size_t _etazh = 0;
+    Igrok _igrok;
+    Mech _mech;
+    Luk _luk;
+    const char* _soobshenie = "";
+    vector<Presledovatel> _vragi;
+    bool _obnovlyatNaMeste = false;
 };
 
 int main() {
