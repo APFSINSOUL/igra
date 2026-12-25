@@ -146,9 +146,15 @@ public:
     int maksimumZdoroviya() const { return 9 + _uroven; }
     int bonusUrona() const { return _uroven - 1; }
 
-    void povysitUroven() {
+    bool zaschitatPobedu() {
+        ++_pobedyDoUrovnya;
+        if (_pobedyDoUrovnya < 2) {
+            return false;
+        }
+        _pobedyDoUrovnya = 0;
         ++_uroven;
         lechit(1, maksimumZdoroviya());
+        return true;
     }
 
     void vzyatAptechku() {
@@ -157,18 +163,31 @@ public:
 
 private:
     int _uroven = 1;
+    int _pobedyDoUrovnya = 0;
 };
 
 class Vrag : public Personazh {
 public:
-    explicit Vrag(Poziciya poziciya) : Personazh(poziciya, 5) {}
+    Vrag(Poziciya poziciya, int urovenIgroka)
+        : Personazh(poziciya, maksimumZdoroviya(urovenIgroka)) {}
     virtual ~Vrag() = default;
     virtual void sdelatHod(const Uroven& uroven, Igrok& igrok, const vector<Poziciya>& zanyatyeKletki) = 0;
+
+    void usilit(int urovenIgroka) {
+        if (zhiv()) {
+            lechit(1, maksimumZdoroviya(urovenIgroka));
+        }
+    }
+
+private:
+    static int maksimumZdoroviya(int urovenIgroka) {
+        return 5 + (urovenIgroka - 1);
+    }
 };
 
 class Presledovatel : public Vrag {
 public:
-    explicit Presledovatel(Poziciya poziciya) : Vrag(poziciya) {}
+    using Vrag::Vrag;
     void sdelatHod(const Uroven& uroven, Igrok& igrok, const vector<Poziciya>& zanyatyeKletki) override {
         const Poziciya tekushaya = poziciya();
         const Poziciya cel = igrok.poziciya();
@@ -362,14 +381,17 @@ private:
             return false;
         }
         cel->poluchitUron(oruzhie.uron() + _igrok.bonusUrona());
-        if (!cel->zhiv()) {
-            _igrok.povysitUroven();
+        if (!cel->zhiv() && _igrok.zaschitatPobedu()) {
+            for (Vrag& vrag : _vragi) {
+                vrag.usilit(_igrok.uroven());
+            }
         }
         return true;
     }
 
     void rasstavitVragov() {
-        _vragi = {Presledovatel({1, 6}), Presledovatel({5, 16})};
+        _vragi = {Presledovatel({1, 6}, _igrok.uroven()),
+                  Presledovatel({5, 16}, _igrok.uroven())};
     }
 
     vector<Poziciya> poziciiVragov() const {
@@ -409,7 +431,10 @@ private:
                   << '/' << _igrok.maksimumZdoroviya() << " | Enemies " << poziciiVragov().size() << "\n"
                   << "Level " << _igrok.uroven() << " | Damage bonus +" << _igrok.bonusUrona() << '\n'
                   << "WASD - move | Space - sword | F - bow | Q or Esc - quit\n"
-                  << "K - key | + - medkit | X - locked exit | > - open exit\n"
+                  << "Sword: damage " << (_mech.uron() + _igrok.bonusUrona())
+                  << ", range " << _mech.dalnost()
+                  << " | Bow: damage " << (_luk.uron() + _igrok.bonusUrona())
+                  << ", range " << _luk.dalnost() << '\n'
                   << _soobshenie;
         cout << kadr.str() << flush;
     }
